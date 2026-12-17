@@ -20,7 +20,14 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
-    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    has_vector = (
+        op.get_bind()
+        .execute(sa.text("SELECT 1 FROM pg_available_extensions WHERE name = 'vector'"))
+        .first()
+        is not None
+    )
+    if has_vector:
+        op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
     op.create_table(
         "api_keys",
@@ -130,7 +137,7 @@ def upgrade() -> None:
             user_id VARCHAR(128) NOT NULL,
             session_id UUID NULL,
             content TEXT NOT NULL,
-            embedding vector({embedding_dim}) NULL,
+            embedding {("vector(" + str(embedding_dim) + ")" if has_vector else "DOUBLE PRECISION[]")} NULL,
             metadata_json JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             score DOUBLE PRECISION NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -142,14 +149,15 @@ def upgrade() -> None:
     op.create_index("ix_sem_session_id", "semantic_memories", ["session_id"])
     op.create_index("ix_sem_created_at", "semantic_memories", ["created_at"])
     op.create_index("ix_sem_expires_at", "semantic_memories", ["expires_at"])
-    op.execute(
-        f"""
-        CREATE INDEX ix_sem_embedding_hnsw
-        ON semantic_memories
-        USING hnsw (embedding vector_cosine_ops)
-        WITH (m = {hnsw_m}, ef_construction = {hnsw_ef})
-        """
-    )
+    if has_vector:
+        op.execute(
+            f"""
+            CREATE INDEX ix_sem_embedding_hnsw
+            ON semantic_memories
+            USING hnsw (embedding vector_cosine_ops)
+            WITH (m = {hnsw_m}, ef_construction = {hnsw_ef})
+            """
+        )
 
     op.create_table(
         "checkpoint_metadata",

@@ -104,10 +104,11 @@ async def insert(
         embedding_expr = "NULL"
 
     meta = metadata or {}
+    emb_sql = f"{embedding_expr}::vector" if vector is not None else "NULL"
     sql = text(
         f"""
         INSERT INTO semantic_memories (user_id, session_id, content, embedding, metadata_json, expires_at)
-        VALUES (:user_id, :session_id, :content, {embedding_expr}::vector, :meta::jsonb, :expires_at)
+        VALUES (:user_id, :session_id, :content, {emb_sql}, CAST(:meta AS jsonb), :expires_at)
         """
     )
     import json

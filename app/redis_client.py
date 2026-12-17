@@ -10,7 +10,10 @@ from app.config import get_settings
 @lru_cache(maxsize=1)
 def redis_client() -> Redis:
     return Redis.from_url(
-        get_settings().redis_url, decode_responses=True, health_check_interval=30
+        get_settings().redis_url,
+        decode_responses=True,
+        health_check_interval=30,
+        socket_timeout=None,
     )
 
 

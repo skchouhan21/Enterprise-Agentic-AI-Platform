@@ -183,10 +183,15 @@ class WorkerRunner:
 
 def _install_signal_handlers(worker: WorkerRunner, loop: asyncio.AbstractEventLoop) -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, worker.request_stop)
+        try:
+            loop.add_signal_handler(sig, worker.request_stop)
+        except NotImplementedError:
+            pass
 
 
 def main() -> None:
+    if hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     bootstrap_observability()
     settings = get_settings()
     worker = WorkerRunner(settings)
