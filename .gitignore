@@ -12,3 +12,4 @@ htmlcov/
 benchmarks/reports/*
 !benchmarks/reports/README.md
 plan.md
+dump.rdb
