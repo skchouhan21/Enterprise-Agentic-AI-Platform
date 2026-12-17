@@ -83,3 +83,48 @@ Retrieval chain: 1. Hot cache (Redis sorted set) -> 2. Structured (Postgres JSON
 
 ## Observability, Benchmarks, Testing, Make Targets & Project Layout
 Logs via structlog, Prometheus metrics at GET /metrics, OpenTelemetry traces (task.execute -> graph.<node> -> mcp.tool_call). Benchmarks: make bench-load (k6), make bench-acc (30 scenarios), make demo. Tests: pytest tests/unit -q, make test, pytest --cov=app --cov-report=term-missing -q. Make targets: dev, up, down, migrate, seed, api, worker, test, lint, format, demo, bench-load, bench-acc. Project layout under app/, migrations/, deploy/, mcp_servers/, benchmarks/, scripts/, tests/.
+
+
+##Project Layout
+
+app/
+  api/            routes_sessions.py  routes_tasks.py  routes_stream.py
+                  routes_health.py    routes_metrics.py  deps.py  events.py
+  orchestrator/   graph.py  state.py  nodes.py  routing.py  graph_runner.py  checkpoints.py
+  agents/         supervisor.py  tool_worker.py  memory_agent.py  validator.py
+  mcp/            registry.py  client.py  policies.py
+  memory/         structured.py  semantic.py  redis_hot.py  redis_keys.py
+  workers/        runner.py  queue.py  cleanup.py
+  models/         api.py  db.py
+  observability/  setup.py  logging.py  metrics.py  tracing.py
+  security/       (API key hashing + verification)
+  config.py       pydantic-settings — all tunables
+  cli.py          `python -m app.cli seed-key`
+  main.py         FastAPI app factory
+  db.py           SQLAlchemy async engine + session factory
+  redis_client.py Redis connection pool
+
+migrations/
+  versions/0001_baseline.py   full hand-written Alembic migration
+
+deploy/
+  docker-compose.yml   api + worker + postgres/pgvector + redis + mcp_http
+  Dockerfile
+  .env.example
+
+mcp_servers/
+  echo_stdio.py    local stdio MCP server (FastMCP)
+  echo_http.py     remote HTTP MCP server (FastMCP, port 9000)
+
+benchmarks/
+  load/            dispatch.js  (k6 staged ramp)
+  accuracy/        harness.py + scenarios/*.json (30 tasks)
+  reports/         generated output (gitignored except README)
+
+scripts/
+  demo.py          Phase 6 end-to-end demo
+
+tests/
+  unit/            test_config.py  test_security.py  test_queue_unpack.py
+                   test_graph_routing.py  test_mcp_allowlist.py  test_memory_agent.py
+  integration/     test_task_handoff.py  test_checkpoint_survival.py  test_mcp_tool_runs.py
